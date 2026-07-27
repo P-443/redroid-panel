@@ -10,15 +10,10 @@ services:
     ports:
       - "3000:3000"
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock # Mount Docker socket for Docker-in-Docker functionality
+      - /var/run/docker.sock:/var/run/docker.sock
     environment:
       - PORT=3000
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 20s
+      - NODE_ENV=production
 
   redroid:
     image: abing7k/redroid:a11_gapps_ndk_amd
@@ -36,12 +31,6 @@ services:
       - /dev/tun:/dev/tun
     cap_add:
       - NET_ADMIN
-    healthcheck:
-      test: ["CMD-SHELL", "ping -c 1 8.8.8.8 || exit 1"]
-      interval: 5s
-      timeout: 3s
-      retries: 3
-      start_period: 5s
 
 volumes:
   redroid_data:
