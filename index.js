@@ -9,6 +9,7 @@ const port = process.env.PORT || 3000;
 const docker = new Docker();
 
 const REDROID_IMAGE = 'abing7k/redroid:a11_gapps_ndk_amd';
+const REDROID_SERVICE_NAME = 'redroid'; // The service name in docker-compose
 const REDROID_CONTAINER_NAME = 'redroid-container';
 const REDROID_VOLUME_NAME = 'redroid_data';
 
@@ -22,24 +23,35 @@ app.use(express.json());
 // Explicit root route
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
-// Helper function to get Redroid container
-async function getRedroidContainer() {
+// Helper function to find the Redroid container dynamically
+async function findRedroidContainer() {
   try {
-    const container = docker.getContainer(REDROID_CONTAINER_NAME);
-    await container.inspect(); // Check if container exists and is accessible
-    return container;
-  } catch (error) {
-    if (error.statusCode === 404) {
-      return null; // Container not found
+    const containers = await docker.listContainers({ all: true });
+    
+    // 1. Try to find by exact name
+    let containerInfo = containers.find(c => c.Names.includes(`/${REDROID_CONTAINER_NAME}`));
+    
+    // 2. If not found, try to find by compose service label (Coolify friendly)
+    if (!containerInfo) {
+      containerInfo = containers.find(c => 
+        c.Labels['com.docker.compose.service'] === REDROID_SERVICE_NAME ||
+        c.Image.includes('redroid')
+      );
     }
-    console.error('Error getting Redroid container:', error);
-    throw error; // Re-throw other errors
+
+    if (containerInfo) {
+      return docker.getContainer(containerInfo.Id);
+    }
+    return null;
+  } catch (error) {
+    console.error('Error finding Redroid container:', error);
+    return null;
   }
 }
 
 // Helper function to get Redroid container status
 async function getRedroidStatus() {
-  const container = await getRedroidContainer();
+  const container = await findRedroidContainer();
   if (!container) {
     return 'Offline';
   }
@@ -77,7 +89,7 @@ app.get('/api/status', async (req, res) => {
 
 app.post('/api/start', async (req, res) => {
   try {
-    let container = await getRedroidContainer();
+    let container = await findRedroidContainer();
     if (container) {
       const data = await container.inspect();
       if (data.State.Running) {
@@ -97,7 +109,7 @@ app.post('/api/start', async (req, res) => {
 
 app.post('/api/stop', async (req, res) => {
   try {
-    const container = await getRedroidContainer();
+    const container = await findRedroidContainer();
     if (container) {
       await container.stop();
       res.status(200).json({ message: 'Redroid stopped successfully.', status: await getRedroidStatus() });
@@ -112,7 +124,7 @@ app.post('/api/stop', async (req, res) => {
 
 app.post('/api/restart', async (req, res) => {
   try {
-    const container = await getRedroidContainer();
+    const container = await findRedroidContainer();
     if (container) {
       await container.restart();
       res.status(200).json({ message: 'Redroid restarted successfully.', status: await getRedroidStatus() });
@@ -129,7 +141,7 @@ app.post('/api/reset', async (req, res) => {
   try {
     res.status(202).json({ message: 'Redroid reset initiated. This may take a moment.', status: 'Resetting' });
 
-    const container = await getRedroidContainer();
+    const container = await findRedroidContainer();
     if (container) {
       console.log('Stopping and removing existing Redroid container...');
       await container.stop().catch(err => console.warn('Error stopping container:', err.message));
@@ -137,17 +149,14 @@ app.post('/api/reset', async (req, res) => {
     }
 
     console.log('Removing existing Redroid volume...');
-    const volume = docker.getVolume(REDROID_VOLUME_NAME);
-    try {
-      await volume.inspect();
-      await volume.remove();
-      console.log(`Volume ${REDROID_VOLUME_NAME} removed.`);
-    } catch (error) {
-      if (error.statusCode === 404) {
-        console.warn(`Volume ${REDROID_VOLUME_NAME} not found.`);
-      } else {
-        console.error('Error removing volume:', error);
-      }
+    // We try to find the volume by name or pattern
+    const volumes = await docker.listVolumes();
+    const targetVolume = volumes.Volumes.find(v => v.Name.includes(REDROID_VOLUME_NAME));
+    
+    if (targetVolume) {
+      const volume = docker.getVolume(targetVolume.Name);
+      await volume.remove().catch(err => console.error('Error removing volume:', err.message));
+      console.log(`Volume ${targetVolume.Name} removed.`);
     }
 
     console.log('Creating new Redroid volume and starting new container...');
@@ -169,6 +178,7 @@ app.post('/api/reset', async (req, res) => {
 });
 
 async function createAndStartRedroidContainer() {
+  // Ensure the volume exists (using the default name)
   try {
     await docker.getVolume(REDROID_VOLUME_NAME).inspect();
   } catch (error) {
