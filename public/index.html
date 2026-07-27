@@ -1,1 +1,114 @@
-<!doctype html><html><body style="font-family:sans-serif;background:#111;color:#fff;display:grid;place-items:center;height:100vh"><button onclick="fetch('/reset',{method:'POST'}).then(()=>alert('Reset started'))" style="padding:20px;border-radius:16px">🔄 Reset Android</button></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Redroid Control Panel</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="background-animation"></div>
+    <div class="container">
+        <header class="header">
+            <div class="header-content">
+                <h1 class="title">🤖 Redroid Control Panel</h1>
+                <p class="subtitle">Manage your Android emulator with ease</p>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <div class="status-card glass-effect">
+                <div class="status-header">
+                    <h2>System Status</h2>
+                    <div class="status-indicator">
+                        <span class="status-dot" id="statusDot"></span>
+                        <span class="status-text" id="statusText">Loading...</span>
+                    </div>
+                </div>
+                <div class="status-details">
+                    <div class="detail-item">
+                        <span class="detail-label">Container State:</span>
+                        <span class="detail-value" id="containerState">Checking...</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Port Binding:</span>
+                        <span class="detail-value">5555 (ADB)</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Last Update:</span>
+                        <span class="detail-value" id="lastUpdate">Just now</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="controls-grid">
+                <button class="control-btn glass-effect btn-start" id="startBtn" onclick="handleStart()">
+                    <span class="btn-icon">▶️</span>
+                    <span class="btn-text">Start</span>
+                </button>
+                <button class="control-btn glass-effect btn-stop" id="stopBtn" onclick="handleStop()">
+                    <span class="btn-icon">⏹️</span>
+                    <span class="btn-text">Stop</span>
+                </button>
+                <button class="control-btn glass-effect btn-restart" id="restartBtn" onclick="handleRestart()">
+                    <span class="btn-icon">🔄</span>
+                    <span class="btn-text">Restart</span>
+                </button>
+                <button class="control-btn glass-effect btn-reset" id="resetBtn" onclick="handleReset()">
+                    <span class="btn-icon">⚡</span>
+                    <span class="btn-text">Reset Android</span>
+                </button>
+            </div>
+
+            <div class="reset-progress glass-effect" id="resetProgress" style="display: none;">
+                <div class="progress-header">
+                    <h3>Reset Progress</h3>
+                    <span class="progress-status" id="progressStatus">Initializing...</span>
+                </div>
+                <div class="progress-bar-container">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+                <div class="progress-steps">
+                    <div class="step" id="step1">
+                        <span class="step-icon">✓</span>
+                        <span class="step-text">Stopping Container</span>
+                    </div>
+                    <div class="step" id="step2">
+                        <span class="step-icon">✓</span>
+                        <span class="step-text">Removing Volume</span>
+                    </div>
+                    <div class="step" id="step3">
+                        <span class="step-icon">✓</span>
+                        <span class="step-text">Creating Volume</span>
+                    </div>
+                    <div class="step" id="step4">
+                        <span class="step-icon">✓</span>
+                        <span class="step-text">Starting Container</span>
+                    </div>
+                    <div class="step" id="step5">
+                        <span class="step-icon">✓</span>
+                        <span class="step-text">Booting Android</span>
+                    </div>
+                    <div class="step" id="step6">
+                        <span class="step-icon">✓</span>
+                        <span class="step-text">Ready</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="logs-card glass-effect">
+                <h3>Activity Log</h3>
+                <div class="logs-container" id="logsContainer">
+                    <div class="log-entry">System initialized. Ready to manage Redroid.</div>
+                </div>
+            </div>
+        </main>
+
+        <footer class="footer">
+            <p>Redroid Control Panel v1.0 | Powered by Node.js & Docker</p>
+        </footer>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

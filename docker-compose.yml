@@ -1,13 +1,48 @@
-
 version: "3.8"
+
 services:
   panel:
-    image: node:20-alpine
-    working_dir: /app
-    command: sh -c "npm install && node server.js"
-    volumes:
-      - ./:/app
-      - /var/run/docker.sock:/var/run/docker.sock
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: redroid-panel
+    restart: unless-stopped
     ports:
       - "3000:3000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock # Mount Docker socket for Docker-in-Docker functionality
+    environment:
+      - PORT=3000
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  redroid:
+    image: abing7k/redroid:a11_gapps_ndk_amd
+    container_name: redroid-container
     restart: unless-stopped
+    privileged: true
+    ports:
+      - "5555:5555"
+    volumes:
+      - redroid_data:/data
+    devices:
+      - /dev/binder:/dev/binder
+      - /dev/hwbinder:/dev/hwbinder
+      - /dev/vndbinder:/dev/vndbinder
+      - /dev/tun:/dev/tun
+    cap_add:
+      - NET_ADMIN
+    healthcheck:
+      test: ["CMD-SHELL", "ping -c 1 8.8.8.8 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  redroid_data:
+    driver: local
