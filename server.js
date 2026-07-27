@@ -40,21 +40,17 @@ async function getRedroidStatus() {
   try {
     const data = await container.inspect();
     if (data.State.Running) {
-      // A more robust 'Booting' check would involve checking logs or specific Android services
-      // For now, we'll assume 'Running' means ready, and 'Booting' is an intermediate state
-      // that might be handled by client-side polling and a more complex server-side check.
-      // For simplicity, we'll use a basic healthcheck for the container.
       if (data.State.Health && data.State.Health.Status === 'healthy') {
         return 'Running';
       } else if (data.State.Health && data.State.Health.Status === 'unhealthy') {
-        return 'Unhealthy'; // Or some other error state
+        return 'Unhealthy';
       } else {
-        return 'Booting'; // Assume booting if running but not yet healthy
+        return 'Booting';
       }
     } else if (data.State.Status === 'exited') {
       return 'Offline';
     } else {
-      return 'Unknown'; // Other Docker states
+      return 'Unknown';
     }
   } catch (error) {
     console.error('Error inspecting container for status:', error);
@@ -84,7 +80,6 @@ app.post('/api/start', async (req, res) => {
       await container.start();
       return res.status(200).json({ message: 'Redroid started successfully.', status: await getRedroidStatus() });
     } else {
-      // Create and start new container if it doesn't exist
       await createAndStartRedroidContainer();
       return res.status(200).json({ message: 'Redroid container created and started.', status: await getRedroidStatus() });
     }
@@ -126,14 +121,13 @@ app.post('/api/restart', async (req, res) => {
 
 app.post('/api/reset', async (req, res) => {
   try {
-    // Respond immediately to the client to indicate initiation, then perform the long-running task
     res.status(202).json({ message: 'Redroid reset initiated. This may take a moment.', status: 'Resetting' });
 
     const container = await getRedroidContainer();
     if (container) {
       console.log('Stopping and removing existing Redroid container...');
-      await container.stop().catch(err => console.warn('Error stopping container (may not be running):', err.message));
-      await container.remove().catch(err => console.warn('Error removing container (may not exist):', err.message));
+      await container.stop().catch(err => console.warn('Error stopping container:', err.message));
+      await container.remove().catch(err => console.warn('Error removing container:', err.message));
     }
 
     console.log('Removing existing Redroid volume...');
@@ -144,57 +138,41 @@ app.post('/api/reset', async (req, res) => {
       console.log(`Volume ${REDROID_VOLUME_NAME} removed.`);
     } catch (error) {
       if (error.statusCode === 404) {
-        console.warn(`Volume ${REDROID_VOLUME_NAME} not found, skipping removal.`);
+        console.warn(`Volume ${REDROID_VOLUME_NAME} not found.`);
       } else {
         console.error('Error removing volume:', error);
-        throw error; // Re-throw if it's another error
       }
     }
 
     console.log('Creating new Redroid volume and starting new container...');
     await createAndStartRedroidContainer();
 
-    // Wait for Redroid to boot and become healthy
     let status = 'Booting';
     let attempts = 0;
-    const maxAttempts = 120; // Wait up to 10 minutes (120 * 5 seconds)
+    const maxAttempts = 120;
     while (status !== 'Running' && attempts < maxAttempts) {
-      await new Promise(resolve => setTimeout(resolve, 5000)); // Wait 5 seconds
+      await new Promise(resolve => setTimeout(resolve, 5000));
       status = await getRedroidStatus();
       console.log(`Redroid status during reset: ${status}`);
       attempts++;
     }
 
-    if (status === 'Running') {
-      console.log('Redroid reset complete and running.');
-    } else {
-      console.error('Redroid did not become running/healthy after reset within the expected time.');
-    }
-
   } catch (error) {
     console.error('Error resetting Redroid:', error);
-    // Log the error, but the initial 202 response has already been sent.
-    // A more advanced solution would involve websockets to update client on reset progress/failure.
   }
 });
 
 async function createAndStartRedroidContainer() {
-  // Ensure the volume exists
   try {
     await docker.getVolume(REDROID_VOLUME_NAME).inspect();
-    console.log(`Volume ${REDROID_VOLUME_NAME} already exists.`);
   } catch (error) {
     if (error.statusCode === 404) {
-      console.log(`Volume ${REDROID_VOLUME_NAME} not found, creating...`);
       await docker.createVolume({ name: REDROID_VOLUME_NAME });
-      console.log(`Volume ${REDROID_VOLUME_NAME} created.`);
     } else {
-      console.error('Error inspecting/creating volume:', error);
       throw error;
     }
   }
 
-  console.log('Creating Redroid container...');
   const container = await docker.createContainer({
     Image: REDROID_IMAGE,
     name: REDROID_CONTAINER_NAME,
@@ -211,33 +189,30 @@ async function createAndStartRedroidContainer() {
       CapAdd: ['NET_ADMIN'],
       Privileged: true,
     },
-    Tty: true, // Allocate a pseudo-TTY
-    OpenStdin: true, // Keep stdin open even if not attached
+    Tty: true,
+    OpenStdin: true,
     Healthcheck: {
-      Test: ['CMD-SHELL', 'ping -c 1 8.8.8.8 || exit 1'], // Basic network check. A more robust check would be 'adb shell getprop sys.boot_completed' or similar.
-      Interval: 5000000000, // 5 seconds
-      Timeout: 3000000000, // 3 seconds
+      Test: ['CMD-SHELL', 'ping -c 1 8.8.8.8 || exit 1'],
+      Interval: 5000000000,
+      Timeout: 3000000000,
       Retries: 3,
-      StartPeriod: 5000000000, // 5 seconds
+      StartPeriod: 5000000000,
     },
   });
 
   await container.start();
-  console.log(`Redroid container ${REDROID_CONTAINER_NAME} created and started.`);
   return container;
 }
 
-// Basic Healthcheck for the Node.js app
 app.get('/health', (req, res) => {
   res.status(200).send('OK');
 });
 
-// Error handling middleware
 app.use((err, req, res, next) => {
   console.error(err.stack);
   res.status(500).send('Something broke!');
 });
 
-app.listen(port, () => {
-  console.log(`Server listening at http://localhost:${port}`);
+app.listen(port, '0.0.0.0', () => {
+  console.log(`Server listening at http://0.0.0.0:${port}`);
 });
