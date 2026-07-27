@@ -10,8 +10,12 @@ COPY package*.json ./
 # Install application dependencies
 RUN npm install --omit=dev
 
-# Copy all project files
-COPY . .
+# Copy all project files explicitly to the current WORKDIR (.)
+COPY index.js .
+COPY public ./public
+
+# List files to verify they exist in the image during build (for debugging)
+RUN ls -la /app
 
 # Expose the port the app runs on
 EXPOSE 3000
