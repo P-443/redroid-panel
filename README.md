@@ -1,0 +1,1 @@
+Example scaffold. Adjust docker commands for your Coolify deployment.

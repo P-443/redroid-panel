@@ -1,0 +1,13 @@
+
+version: "3.8"
+services:
+  panel:
+    image: node:20-alpine
+    working_dir: /app
+    command: sh -c "npm install && node server.js"
+    volumes:
+      - ./:/app
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
