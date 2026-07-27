@@ -12,9 +12,15 @@ const REDROID_IMAGE = 'abing7k/redroid:a11_gapps_ndk_amd';
 const REDROID_CONTAINER_NAME = 'redroid-container';
 const REDROID_VOLUME_NAME = 'redroid_data';
 
+// Simplified healthcheck for Coolify
+app.get('/health', (req, res) => res.status(200).send('OK'));
+
 // Serve static files from the 'public' directory
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json());
+
+// Explicit root route
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
 // Helper function to get Redroid container
 async function getRedroidContainer() {
@@ -203,10 +209,6 @@ async function createAndStartRedroidContainer() {
   await container.start();
   return container;
 }
-
-app.get('/health', (req, res) => {
-  res.status(200).send('OK');
-});
 
 app.use((err, req, res, next) => {
   console.error(err.stack);
