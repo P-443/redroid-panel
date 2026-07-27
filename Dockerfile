@@ -7,14 +7,15 @@ RUN apk add --no-cache curl
 # Set the working directory in the container
 WORKDIR /app
 
-# Copy package.json and package-lock.json (if any)
+# Copy package.json and package-lock.json
 COPY package*.json ./
 
 # Install application dependencies
 RUN npm install --omit=dev
 
-# Copy the rest of the application code
-COPY . .
+# Copy server.js and the public directory explicitly
+COPY server.js ./
+COPY public/ ./public/
 
 # Expose the port the app runs on
 EXPOSE 3000
